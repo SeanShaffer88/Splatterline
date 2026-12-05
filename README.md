@@ -42,7 +42,7 @@ Open the folder in Godot 4.7.2 and press F5, or run the build from `dist/`.
 - **Articulated players** ([docs/MOVEMENT_RIG.md](docs/MOVEMENT_RIG.md), `entities/player/rig/`): a jointed rig (pelvis, spine, neck, head, shoulders, elbows, wrists, hips, knees, ankles) posed by two-bone IK with joint limits.
   - **Independent upper body:** players sprint, side-step or backpedal while the chest and marker track the target.
   - **Movement:** breakout lean and arm pump, pivot steps instead of spinning in place, kneel and lean peeks, feet-first slides or head-first dives, and marker recoil.
-  - **Hits:** a hit flinch, then the walk-off with the marker overhead.
+  - **Hits:** a hit flinch, then the walk-off with the marker overhead. Leaning round a bunker moves a head-and-shoulder hurtbox out past the edge, and shooters aim at it, so peeking carries real risk.
   - **Tuning:** movement uses acceleration and slide friction. Every number is in `data/MovementTuning.gd`.
 - **Tactics board** (`ui/PreMatchTacticsBoard.gd`): a blueprint map where you click to set each player's opening sprint. Each player can have up to 3 IF/THEN rules and a gear choice (ramping or semi fire mode, barrel, smoke). You can save the playbook.
 - **Live HUD**: symmetrical roster bar (a tagged player's name is struck through and greyed, never renamed; re-entry modes show a "Back in Ns" countdown), 5:00 clock, playback speeds, auto slow-mo during close trades, follow cam, an AI thought inspector and a callout feed.

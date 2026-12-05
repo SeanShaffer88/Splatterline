@@ -111,6 +111,12 @@ var match_clock: float = 0.0
 # Visuals
 var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
+## Lean hurtbox: when a player leans round a bunker edge, their head and
+## shoulder clear the cover, so this hit-only body follows them out (projectile
+## layer only; it never blocks movement). Paintball resolves it to its agent.
+var _hurtbox: StaticBody3D
+var _hurt_shape: CollisionShape3D
+const LEAN_HURT_H := 0.75
 var _pivot: Node3D
 ## Articulated body (see entities/player/rig): joints + IK, posed every frame
 ## from what the player is doing. Purely visual; hitbox and muzzle stay below.
@@ -169,6 +175,20 @@ func _build_nodes() -> void:
 	_shape.shape = _capsule
 	_shape.position = Vector3.UP * STAND_H * 0.5
 	add_child(_shape)
+
+	_hurtbox = StaticBody3D.new()
+	_hurtbox.name = "LeanHurtbox"
+	_hurtbox.collision_layer = GameState.LAYER_AGENTS
+	_hurtbox.collision_mask = 0
+	_hurtbox.set_meta("agent", self)
+	var hc := CapsuleShape3D.new()
+	hc.radius = 0.2
+	hc.height = LEAN_HURT_H
+	_hurt_shape = CollisionShape3D.new()
+	_hurt_shape.shape = hc
+	_hurt_shape.disabled = true
+	_hurtbox.add_child(_hurt_shape)
+	add_child(_hurtbox)
 
 	nav_agent = NavigationAgent3D.new()
 	nav_agent.radius = 0.35
@@ -416,6 +436,7 @@ func _physics_process(delta: float) -> void:
 
 	_process_burst(delta, running)
 	_update_facing(delta, desired)
+	_update_hurtbox()
 	_update_pose(delta, velocity)
 
 func _process_eliminated(delta: float) -> void:
@@ -482,6 +503,29 @@ func _lean_offset() -> Vector3:
 	var dir := current_cover.get_peek_offset(peek_side)
 	return dir.normalized() * 0.28 if dir.length_squared() > 0.0 else Vector3.ZERO
 
+## Moves the lean hurtbox out with the head and shoulder while leaning.
+func _update_hurtbox() -> void:
+	var off := _lean_offset()
+	var on := off != Vector3.ZERO and not is_eliminated
+	if _hurt_shape.disabled == on:
+		_hurt_shape.set_deferred("disabled", not on)
+	if on:
+		_hurtbox.global_position = global_position + off + Vector3.UP * (stance_height() - LEAN_HURT_H * 0.5)
+	elif _hurtbox.position != Vector3.ZERO:
+		_hurtbox.position = Vector3.ZERO
+
+## Where shooters aim at this player: centre mass, or the exposed head and
+## shoulder while they lean out from cover.
+func target_point() -> Vector3:
+	var off := _lean_offset()
+	if off != Vector3.ZERO:
+		return global_position + off + Vector3.UP * (stance_height() - 0.3)
+	return global_position + Vector3.UP * stance_height() * 0.72
+
+## Physics bodies that count as this player for hits (body + lean hurtbox).
+func hit_rids() -> Array[RID]:
+	return [get_rid(), _hurtbox.get_rid()]
+
 func eye_position() -> Vector3:
 	return global_position + _lean_offset() + Vector3.UP * (stance_height() - 0.12)
 
@@ -517,7 +561,7 @@ func _update_pose(delta: float, vel: Vector3, snap: bool = false, replay_elim: i
 	if not aiming and not is_eliminated and not visible_enemies.is_empty() and is_instance_valid(visible_enemies[0]) \
 			and not (is_moving() and current_ai_state in SPRINT_STATES):
 		aiming = true
-		tgt = visible_enemies[0].global_position + Vector3.UP * visible_enemies[0].stance_height() * 0.7
+		tgt = visible_enemies[0].target_point()
 	inp.aiming = aiming and not is_reloading
 	inp.aim_dir = inv * (tgt - eye_position()) if aiming else Vector3.FORWARD
 	if replay_elim >= 0: # replay scrubbing: pose from the snapshot, not live state
@@ -643,7 +687,7 @@ func _process_burst(delta: float, running: bool) -> void:
 			aim_agent = null
 			return
 		if visible_enemies.has(aim_agent):
-			burst_point = aim_agent.global_position + Vector3.UP * aim_agent.stance_height() * 0.72
+			burst_point = aim_agent.target_point()
 	if fire_cooldown > 0.0:
 		return
 	var p := burst_point
@@ -1038,6 +1082,7 @@ func apply_hit_eliminated(killer: Node, hit_pos: Vector3, via_surrender: bool = 
 		current_cover = null
 	collision_layer = 0
 	collision_mask = 0
+	_hurt_shape.set_deferred("disabled", true)
 	_set_crouched(false)
 	_slide_t = 0.0
 	_elim_clock = match_clock

@@ -76,9 +76,17 @@ away from the source (`flinch_*`).
 - **Slide:** enters at `slide_boost` × run speed, then friction bleeds it down to `slide_min_mult` × run speed.
 - **Turning:** the upper body turns at `turn_rate`. `sprint_turn_mult` slows turning at full sprint; it defaults to 1.0 (off) because it lowers how quickly sprinting players spot targets. The hip twist and pivot steps already show the turn visually.
 
-Hitboxes, muzzle position and perception didn't change: the capsule still
-shrinks with the stance and the lean offset still moves the eye and muzzle. The
-rig is visual, so balance tuning still uses the sims.
+**Leaning carries risk.** While a player leans round tall cover, a lean hurtbox
+(a capsule over the head and shoulder, 0.75 m tall) moves out past the bunker
+edge with them. It sits on the projectile layer only, so it never blocks
+movement, and a ball that hits it counts as hitting the player. Shooters aim at
+that exposed head and shoulder (`SquadAgent.target_point()`), not at the
+centre mass still behind the bunker. In sims this raised the share of tags
+landed on peeking players from 47% to 52%.
+
+Otherwise the hitbox, muzzle and perception didn't change: the main capsule
+still shrinks with the stance, and the lean offset still moves the eye and
+muzzle. The rig is visual, so balance tuning still uses the sims.
 
 ## Tuning
 

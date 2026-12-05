@@ -65,7 +65,7 @@ func activate(start_pos: Vector3, dir: Vector3, speed: float, p_team_id: int, p_
 	ammo = "HV"
 	paint_radius_mult = 1.0
 	if shooter:
-		_exclude.append(shooter.get_rid())
+		_exclude.append_array(shooter.hit_rids())
 		if shooter.marker:
 			ammo = shooter.marker.ammo
 			paint_radius_mult = float(Loadout.get_entry("tip", shooter.marker.tip)["paint_radius"])
@@ -112,6 +112,8 @@ func _check_near_misses(a: Vector3, b: Vector3) -> void:
 
 func _handle_impact(pos: Vector3, normal: Vector3, collider: Object) -> void:
 	var decal_pool := pool.decal_pool if pool else null
+	if collider is Node and (collider as Node).has_meta("agent"):
+		collider = (collider as Node).get_meta("agent") # lean hurtbox
 	if collider is SquadAgent:
 		var target := collider as SquadAgent
 		if target.team_id != team_id and not target.is_eliminated:
@@ -128,7 +130,7 @@ func _handle_impact(pos: Vector3, normal: Vector3, collider: Object) -> void:
 			Sfx.play_at("thwack", pos, 0.0)
 			target.apply_bounce_react(pos, shooter)
 			EventBus.paint_bounced.emit(target, shooter, pos)
-		_exclude.append(target.get_rid())
+		_exclude.append_array(target.hit_rids())
 		bounced = true
 		velocity = velocity.bounce(normal) * 0.25
 		global_position = pos + normal * 0.05

@@ -462,7 +462,7 @@ func _update_reason(action: String) -> void:
 # --------------------------------------------------------------- helpers
 
 func _aim_point(target: SquadAgent) -> Vector3:
-	return target.global_position + Vector3.UP * target.stance_height() * 0.72
+	return target.target_point()
 
 func _best_visible_target() -> SquadAgent:
 	var best: SquadAgent = null
