@@ -79,7 +79,6 @@ var carrying_flag: bool = false # Center Flag Push
 ## loud: enemies nearby hear it and get a contact on the slider.
 ## Name tags: small, so they label players without covering the field.
 const NAME_PX := 0.0004
-const SLIDE_TIME := 0.5
 var _slide_t: float = 0.0
 var slides: int = 0
 var _zone_bd: float = 0.0 # Paint Capture: backdrop from standing in a zone we own
@@ -113,8 +112,17 @@ var match_clock: float = 0.0
 var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _pivot: Node3D
-var _model: Node3D
-var _anim: AnimationPlayer
+## Articulated body (see entities/player/rig): joints + IK, posed every frame
+## from what the player is doing. Purely visual; hitbox and muzzle stay below.
+var rig: CharacterRig
+var pose_ctl: PoseController
+var tuning: MovementTuning = MovementTuning.shared()
+var _pose_in := PoseController.PoseInput.new()
+var _slide_speed: float = 0.0
+var _slide_floor: float = 0.0
+var _diving: bool = false
+var _elim_clock: float = 0.0
+var _reload_total: float = 1.0
 var _ring: MeshInstance3D
 var _ring_mat: StandardMaterial3D
 var _label: Label3D
@@ -122,8 +130,6 @@ var _bark_label: Label3D
 var _bark_time: float = 0.0
 var _gun: Node3D
 var _selected: bool = false
-var _model_height: float = 1.0
-var _current_anim: String = ""
 
 # ---------------------------------------------------------------- creation
 
@@ -240,50 +246,27 @@ func _ready() -> void:
 	_build_model()
 	_facing = Vector3(forward_sign, 0, 0)
 	look_at(global_position + _facing, Vector3.UP)
+	_update_pose(0.0, Vector3.ZERO, true)
 
 func _build_model() -> void:
 	var path := "res://assets/characters/character-%s.glb" % profile.model_variant
 	if not _model_cache.has(path):
 		_model_cache[path] = load(path) if ResourceLoader.exists(path) else null
 	var ps: PackedScene = _model_cache[path]
-	if ps:
-		_model = ps.instantiate() as Node3D
-		_pivot.add_child(_model)
-		_model.rotation.y = PI # glTF faces +Z; agents look down -Z
-		_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if kit_idx >= 0:
-			ArtStyle.apply_kit(_model, kit_idx)
-			var fin := Loadout.get_entry("finish", finish)
-			for mi in _model.find_children("*", "MeshInstance3D", true, false):
-				var km := mi as MeshInstance3D
-				_kit_meshes.append(km)
-				km.set_instance_shader_parameter("finish_bright", float(fin["bright"]))
-				km.set_instance_shader_parameter("finish_dull", float(fin["dull"]))
-		var aabb := AABB()
-		var first := true
-		for mi in _model.find_children("*", "MeshInstance3D", true, false):
-			var m := mi as MeshInstance3D
-			m.layers = 2
-			var box := _pivot.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
-			aabb = box if first else aabb.merge(box)
-			first = false
-		_model_height = maxf(0.1, aabb.size.y)
-		var s := STAND_H / _model_height
-		_model.scale = Vector3.ONE * s
-		_model.position.y = -aabb.position.y * s
-	else:
-		var body := MeshInstance3D.new()
-		var cap := CapsuleMesh.new()
-		cap.radius = 0.3
-		cap.height = STAND_H
-		body.mesh = cap
-		body.position.y = STAND_H * 0.5
-		body.layers = 2
-		_pivot.add_child(body)
-	# Marker + hopper + pod pack in team colours so teams read at a glance.
+	rig = CharacterRig.new(tuning)
+	_pivot.add_child(rig)
+	rig.build(ps, kit_idx, team_color)
+	pose_ctl = PoseController.new(tuning)
+	var fin := Loadout.get_entry("finish", finish)
+	for mi in rig.meshes:
+		if mi.material_override is ShaderMaterial:
+			_kit_meshes.append(mi)
+			mi.set_instance_shader_parameter("finish_bright", float(fin["bright"]))
+			mi.set_instance_shader_parameter("finish_dull", float(fin["dull"]))
+	# Marker (body, hopper, tank) rides the rig's marker frame, which the hands
+	# are solved onto; the pod pack rides the spine.
 	_gun = Node3D.new()
-	_gun.position = Vector3(0.16, 1.1, -0.38)
-	_pivot.add_child(_gun)
+	_gun.name = "Marker"
 	var gun_mat := StandardMaterial3D.new()
 	gun_mat.albedo_color = Color(0.1, 0.1, 0.12)
 	gun_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
@@ -294,10 +277,15 @@ func _build_model() -> void:
 	team_mat.emission_enabled = true
 	team_mat.emission = team_color
 	team_mat.emission_energy_multiplier = 0.25
-	_add_box(_gun, Vector3(0.07, 0.12, 0.55), Vector3(0, 0, -0.05), gun_mat)
-	_add_box(_gun, Vector3(0.16, 0.16, 0.2), Vector3(0, 0.14, 0.05), team_mat)
-	_add_box(_pivot, Vector3(0.36, 0.3, 0.14), Vector3(0, 1.05, 0.22), team_mat) # pod pack
-	_play_anim("idle")
+	_add_box(_gun, Vector3(0.07, 0.12, 0.55), Vector3(0, 0.04, -0.12), gun_mat) # body + barrel
+	_add_box(_gun, Vector3(0.16, 0.16, 0.2), Vector3(0, 0.18, -0.02), team_mat) # hopper
+	_add_box(_gun, Vector3(0.08, 0.08, 0.2), Vector3(0, -0.02, 0.2), gun_mat) # air tank / stock
+	rig.add_child(_gun)
+	rig.attach_marker(_gun)
+	var pack := Node3D.new()
+	_add_box(pack, Vector3(0.36, 0.3, 0.14), Vector3.ZERO, team_mat)
+	rig.add_child(pack)
+	rig.attach_pack(pack)
 
 func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> void:
 	var mi := MeshInstance3D.new()
@@ -342,16 +330,18 @@ func _physics_process(delta: float) -> void:
 	if is_reloading:
 		reload_timer -= delta
 		_set_crouched(true)
-		velocity.x = 0.0
-		velocity.z = 0.0
+		var hz := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, tuning.decel * delta)
+		velocity.x = hz.x
+		velocity.z = hz.z
 		move_and_slide()
-		_play_anim("idle")
+		_update_pose(delta, velocity)
 		if reload_timer <= 0.0:
 			_finish_reload()
 		return
 
 	var desired := Vector3.ZERO
 	var running := false
+	var shuffle := false
 	if _nav_active and not nav_agent.is_navigation_finished():
 		var next_pt := nav_agent.get_next_path_position()
 		var dir := next_pt - global_position
@@ -369,9 +359,11 @@ func _physics_process(delta: float) -> void:
 			to_goal.y = 0.0
 			var gd := to_goal.length()
 			if _slide_t <= 0.0 and current_cover and current_ai_state in SPRINT_STATES and gd < 3.2 and gd > 1.3 					and _foam < 0.3 and not carrying_flag and not is_crawling():
-				_start_slide()
+				_start_slide(spd)
 			if _slide_t > 0.0:
-				spd *= lerpf(0.85, 1.4, _slide_t / SLIDE_TIME)
+				# Slide momentum: boosted entry, friction bleeds it to a floor.
+				_slide_speed = maxf(_slide_floor, _slide_speed - tuning.slide_friction * delta)
+				spd = _slide_speed
 			desired = dir.normalized() * spd
 			running = true
 	else:
@@ -383,11 +375,19 @@ func _physics_process(delta: float) -> void:
 				target += current_cover.get_peek_offset(peek_side)
 			var d := target - global_position
 			d.y = 0.0
+			shuffle = true
 			if d.length() > 0.08:
 				desired = d.normalized() * minf(move_speed * 0.8, d.length() * 6.0)
 
-	velocity.x = desired.x
-	velocity.z = desired.z
+	# Acceleration-based footwork: breakouts build to speed, stops brake.
+	var horiz := Vector3(velocity.x, 0.0, velocity.z)
+	if _slide_t > 0.0:
+		horiz = desired
+	else:
+		var rate := tuning.peek_accel if shuffle else (tuning.accel if desired.length() > horiz.length() + 0.05 else tuning.decel)
+		horiz = horiz.move_toward(desired, rate * delta)
+	velocity.x = horiz.x
+	velocity.z = horiz.z
 	var before := global_position
 	move_and_slide()
 	distance_travelled += Vector2(global_position.x - before.x, global_position.z - before.z).length()
@@ -402,7 +402,6 @@ func _physics_process(delta: float) -> void:
 		tuck_cooldown -= delta
 	var peeking := peek_timer > 0.0
 	_slide_t = maxf(0.0, _slide_t - delta)
-	_pivot.rotation.x = lerpf(_pivot.rotation.x, 0.55 if _slide_t > 0.0 else 0.0, 1.0 - exp(-18.0 * delta))
 	if _slide_t > 0.0:
 		_set_stance(CROUCH_H)
 	elif running and is_crawling():
@@ -417,26 +416,18 @@ func _physics_process(delta: float) -> void:
 
 	_process_burst(delta, running)
 	_update_facing(delta, desired)
-
-	if running:
-		_play_anim("sprint" if current_ai_state in SPRINT_STATES else "walk")
-	elif peeking and burst_remaining > 0:
-		_play_anim("holding-both-shoot")
-	elif desired.length() > 0.1:
-		_play_anim("walk")
-	else:
-		_play_anim("holding-both")
+	_update_pose(delta, velocity)
 
 func _process_eliminated(delta: float) -> void:
+	# Hit: stagger a beat, then walk off to the dead box, marker overhead.
 	var to_box := dead_box_pos - global_position
 	to_box.y = 0.0
-	if to_box.length() > 0.4:
-		var v := to_box.normalized() * 2.4
+	var v := Vector3.ZERO
+	if to_box.length() > 0.4 and match_clock - _elim_clock > tuning.elim_stagger:
+		v = to_box.normalized() * tuning.walkoff_speed
 		global_position += v * delta
 		_update_facing(delta, v)
-		_play_anim("walk")
-	else:
-		_play_anim("idle")
+	_update_pose(delta, v)
 
 func _update_facing(delta: float, move_dir: Vector3) -> void:
 	var want := _facing
@@ -461,7 +452,8 @@ func _update_facing(delta: float, move_dir: Vector3) -> void:
 	# slerp's rotation axis loses precision for almost-equal or opposite
 	# vectors (Godot then complains it isn't normalized), so snap those.
 	var fd := _facing.dot(want)
-	_facing = _facing.slerp(want, 1.0 - exp(-10.0 * delta)).normalized() if fd > -0.99 and fd < 0.9995 else want
+	var tr := tuning.turn_rate * (tuning.sprint_turn_mult if is_moving() and current_ai_state in SPRINT_STATES and burst_remaining <= 0 else 1.0)
+	_facing = _facing.slerp(want, 1.0 - exp(-tr * delta)).normalized() if fd > -0.99 and fd < 0.9995 else want
 	if _facing.length_squared() > 0.01:
 		rotation.y = atan2(-_facing.x, -_facing.z)
 
@@ -471,7 +463,6 @@ func _set_crouched(value: bool) -> void:
 ## Sets body height: crouched (1.05), kneel-peek over low cover (1.5) or standing.
 ## The hitbox shrinks with it, so cover genuinely protects.
 func _set_stance(h: float) -> void:
-	_pivot.scale.y = lerpf(_pivot.scale.y, h / STAND_H, 0.3)
 	if is_equal_approx(_stance_h, h):
 		return
 	_stance_h = h
@@ -497,12 +488,49 @@ func eye_position() -> Vector3:
 func muzzle_position() -> Vector3:
 	return muzzle_marker.global_position + _lean_offset()
 
-func _play_anim(anim_name: String) -> void:
-	if _anim == null or _current_anim == anim_name:
+## Feeds the pose controller what this player is doing and applies the pose.
+func _update_pose(delta: float, vel: Vector3, snap: bool = false, replay_elim: int = -1, replay_crouch: bool = false) -> void:
+	if rig == null:
 		return
-	if _anim.has_animation(anim_name):
-		_current_anim = anim_name
-		_anim.play(anim_name, 0.15)
+	var inp := _pose_in
+	var inv := global_transform.basis.orthonormalized().inverse()
+	inp.velocity = inv * Vector3(vel.x, 0.0, vel.z)
+	inp.run_speed = move_speed * sprint_multiplier
+	inp.root_yaw = rotation.y
+	inp.eliminated = is_eliminated
+	inp.elim_time = match_clock - _elim_clock
+	inp.slide = _slide_t / maxf(tuning.slide_time, 0.01)
+	inp.dive = _diving
+	inp.reload = clampf(1.0 - reload_timer / maxf(_reload_total, 0.01), 0.0, 1.0) if is_reloading else -1.0
+	if _slide_t > 0.0 or is_reloading or is_equal_approx(_stance_h, CROUCH_H):
+		inp.stance = PoseController.Stance.CROUCH
+	elif is_equal_approx(_stance_h, CRAWL_H):
+		inp.stance = PoseController.Stance.CRAWL
+	elif is_equal_approx(_stance_h, PEEK_LOW_H):
+		inp.stance = PoseController.Stance.KNEEL_PEEK
+	else:
+		inp.stance = PoseController.Stance.STAND
+	var lean := _lean_offset()
+	inp.lean = clampf((inv * lean).x / 0.28, -1.0, 1.0) if lean != Vector3.ZERO else 0.0
+	var aiming := burst_remaining > 0 or peek_timer > 0.0
+	var tgt := burst_point
+	if not aiming and not is_eliminated and not visible_enemies.is_empty() and is_instance_valid(visible_enemies[0]) \
+			and not (is_moving() and current_ai_state in SPRINT_STATES):
+		aiming = true
+		tgt = visible_enemies[0].global_position + Vector3.UP * visible_enemies[0].stance_height() * 0.7
+	inp.aiming = aiming and not is_reloading
+	inp.aim_dir = inv * (tgt - eye_position()) if aiming else Vector3.FORWARD
+	if replay_elim >= 0: # replay scrubbing: pose from the snapshot, not live state
+		inp.eliminated = replay_elim == 1
+		inp.elim_time = 99.0
+		inp.stance = PoseController.Stance.CROUCH if replay_crouch else PoseController.Stance.STAND
+		inp.aiming = false
+	rig.apply(pose_ctl.update(delta, inp, snap))
+
+## Current blended pose name (IDLE, SPRINT, STRAFE, BACKPEDAL, SLIDE, DIVE,
+## LEAN_AIM, KNEEL_AIM, RELOAD, HIT, WALK_OFF...).
+func pose_state() -> String:
+	return pose_ctl.state if pose_ctl else ""
 
 # --------------------------------------------------------------- movement
 
@@ -525,8 +553,13 @@ func move_to_cover(node: CoverNode, state_label: String = "ADVANCE") -> bool:
 	move_to_point(node.get_tuck_position(), state_label)
 	return true
 
-func _start_slide() -> void:
-	_slide_t = SLIDE_TIME
+func _start_slide(run_speed: float) -> void:
+	_slide_t = tuning.slide_time
+	_slide_speed = run_speed * tuning.slide_boost
+	_slide_floor = run_speed * tuning.slide_min_mult
+	# Under fire (or a Snake's habit) the entry is a head-first dive instead.
+	var snake := profile != null and profile.archetype == PlayerProfile.Archetype.SNAKE
+	_diving = (suppression >= tuning.dive_min_suppression or snake) and randf() < tuning.dive_chance
 	slides += 1
 	Sfx.play_at("slide", global_position, -4.0, 0.1)
 	# The slide is loud: anyone close enough hears where we went in.
@@ -662,6 +695,8 @@ func try_fire_at(target_world_pos: Vector3, on_the_run: bool = false) -> bool:
 	aim_dir = aim_dir.rotated(right_axis, randf_range(-spread * 0.6, spread * 0.6))
 
 	var ball_col := Color("#D8F4FF") if marker.ammo == "SOLVENT" else team_color
+	if pose_ctl:
+		pose_ctl.kick()
 	pool.fire(origin, aim_dir, marker.muzzle_velocity_mps * randf_range(0.97, 1.02), team_id, ball_col, self, marker.paint_brittleness)
 	Sfx.play_at("pop", origin, -14.0 if bool(Loadout.get_entry("tip", marker.tip)["shroud"]) else -6.0, 0.1)
 	if hopper_ammo <= 0 and pods_remaining > 0:
@@ -768,6 +803,7 @@ func start_reload() -> void:
 	if profile and profile.has_perk("Quick Pod Swap"):
 		dur *= 0.7
 	reload_timer = dur
+	_reload_total = dur
 	set_ai_state("RELOADING")
 	Sfx.play_at("reload", global_position, -4.0)
 	EventBus.agent_reloading.emit(self)
@@ -964,9 +1000,12 @@ func apply_near_miss(shooter: SquadAgent, from: Vector3) -> void:
 	var reveal := 0.1 if shooter and is_instance_valid(shooter) and shooter.marker and bool(Loadout.get_entry("tip", shooter.marker.tip)["shroud"]) else 0.35
 	if shooter and is_instance_valid(shooter) and blackboard and randf() < reveal:
 		blackboard.report_contact(shooter, shooter.global_position + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), match_clock, self)
-	var _unused := from
+	if pose_ctl:
+		pose_ctl.flinch(to_local(from), 0.35 * m)
 
 func apply_bounce_react(_hit_pos: Vector3, shooter: SquadAgent = null) -> void:
+	if pose_ctl:
+		pose_ctl.flinch(to_local(shooter.global_position if shooter and is_instance_valid(shooter) else _hit_pos), 0.8)
 	suppression = clampf(suppression + 0.12 * _suppression_mult(), 0.0, 1.0)
 	if shooter and is_instance_valid(shooter) and blackboard:
 		blackboard.report_contact(shooter, shooter.global_position, match_clock, self)
@@ -1000,15 +1039,17 @@ func apply_hit_eliminated(killer: Node, hit_pos: Vector3, via_surrender: bool = 
 	collision_layer = 0
 	collision_mask = 0
 	_set_crouched(false)
-	_pivot.scale.y = 1.0
+	_slide_t = 0.0
+	_elim_clock = match_clock
+	if pose_ctl:
+		pose_ctl.flinch(to_local((killer as Node3D).global_position if killer is Node3D else hit_pos), 2.2)
 	if killer is SquadAgent:
 		(killer as SquadAgent).elims += 1
 	set_ai_state("ELIMINATED")
 	_set_out_label(true)
 	_ring_mat.albedo_color = Color(0.35, 0.35, 0.38)
-	# Marker held overhead: the universal "I'm out" signal on a paintball field.
-	_gun.position = Vector3(0.0, 2.05, 0.0)
-	_gun.rotation = Vector3(0, PI * 0.5, 0)
+	# The rig staggers, then raises the marker overhead (the universal "I'm
+	# out" signal on a paintball field) and walks off.
 	bark("Surrendered!" if via_surrender else "Hit! I'm out!")
 	if blackboard:
 		blackboard.note_teammate_down(match_clock)
@@ -1032,8 +1073,6 @@ func reenter(pos: Vector3) -> void:
 	is_reloading = false
 	_nav_active = false
 	_has_hold = false
-	_gun.position = Vector3(0.16, 1.1, -0.38)
-	_gun.rotation = Vector3.ZERO
 	_set_out_label(false)
 	_ring_mat.albedo_color = team_color.lightened(0.45) if _selected else team_color
 	set_ai_state("HOLD_SNAP")
@@ -1079,9 +1118,7 @@ func apply_snapshot(s: Dictionary) -> void:
 	current_ai_state = str(s["state"])
 	hopper_ammo = int(s["ammo"])
 	var was_elim := bool(s["elim"])
-	_gun.position = Vector3(0.0, 2.05, 0.0) if was_elim else Vector3(0.16, 1.1, -0.38)
 	_set_out_label(was_elim)
-	_pivot.scale.y = CROUCH_H / STAND_H if bool(s["crouch"]) else 1.0
 	_camo_display = float(s.get("camo", 0.0))
 	_apply_camo_visual()
-	_play_anim("idle")
+	_update_pose(0.0, Vector3.ZERO, true, 1 if was_elim else 0, bool(s["crouch"]))

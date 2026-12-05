@@ -39,6 +39,11 @@ Open the folder in Godot 4.7.2 and press F5, or run the build from `dist/`.
   - **Camo answer:** a camo-heavy squad faces Solvent Rounds, wide-spread tips and thermal or motion visors. If you wear visors, they leave their own suits at home.
   - **Learning:** the coach sharpens if you repeat a lineup. The board shows a scouting panel with their bench, your counter exposure and their likely answer, and you can swap bench players in (rosters are 8 deep).
 - **Squad AI** (`entities/player/UtilityAI.gd`): every 0.25 s, staggered across agents, each player scores its actions (hold & snap, suppress, advance, flank, reload, bunker rush/surrender, paint out camo, paint camo backdrops, plus play the flag or play the zones by mode, and escape rising foam). The scores are biased by archetype and boosted by playbook rules. Agents snap-shoot with a tuck cooldown, kneel to peek over low cover and lean around tall cover. They call out contacts to a shared team blackboard and throw smoke when pushing. The last few metres of a sprint into a bunker are a feet-first **slide**: faster and lower, but loud, so nearby enemies get a contact on the slider.
+- **Articulated players** ([docs/MOVEMENT_RIG.md](docs/MOVEMENT_RIG.md), `entities/player/rig/`): a jointed rig (pelvis, spine, neck, head, shoulders, elbows, wrists, hips, knees, ankles) posed by two-bone IK with joint limits.
+  - **Independent upper body:** players sprint, side-step or backpedal while the chest and marker track the target.
+  - **Movement:** breakout lean and arm pump, pivot steps instead of spinning in place, kneel and lean peeks, feet-first slides or head-first dives, and marker recoil.
+  - **Hits:** a hit flinch, then the walk-off with the marker overhead.
+  - **Tuning:** movement uses acceleration and slide friction. Every number is in `data/MovementTuning.gd`.
 - **Tactics board** (`ui/PreMatchTacticsBoard.gd`): a blueprint map where you click to set each player's opening sprint. Each player can have up to 3 IF/THEN rules and a gear choice (ramping or semi fire mode, barrel, smoke). You can save the playbook.
 - **Live HUD**: symmetrical roster bar (a tagged player's name is struck through and greyed, never renamed; re-entry modes show a "Back in Ns" countdown), 5:00 clock, playback speeds, auto slow-mo during close trades, follow cam, an AI thought inspector and a callout feed.
 - **Replay**: snapshots at 20 Hz. After each point you can scrub or play the replay, with markers for eliminations, surrenders, bounces, reloads and smoke, plus a heatmap of eliminations and sightlines.
@@ -56,6 +61,11 @@ Open the folder in Godot 4.7.2 and press F5, or run the build from `dist/`.
 ```powershell
 # Ballistics calibration: per-ball hit and elimination rates at 10, 20, 30 and 45 m.
 & "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64.exe" --headless --path . --fixed-fps 60 res://tests/BallisticsTest.tscn
+```
+
+```powershell
+# Pose gallery: every rig state side by side, saved to user://shots/rig_gallery.png.
+& "$env:LOCALAPPDATA\Programs\Godot\Godot_v4.7.2-stable_win64.exe" --path . res://tests/RigGallery.tscn
 ```
 
 ```powershell
@@ -82,7 +92,7 @@ The script writes `dist/Splatterline-Portable.zip` and, if Inno Setup is install
 ## Not built yet
 
 - GodotSteam integration.
-- Mixamo animation retargeting: the players use Kenney's built-in clips (idle, walk, sprint and shoot) and a marker-overhead pose for "out".
+- Skinned meshes: the procedural rig poses Kenney's rigid parts. A skinned paintball-player model with a Skeleton3D could reuse the same PoseController targets through SkeletonIK/bone poses.
 - One `.tscn` per arena: arenas are built from the data file instead.
 
 ## Credits
