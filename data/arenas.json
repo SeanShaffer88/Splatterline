@@ -1,0 +1,91 @@
+{
+  "arenas": [
+    {
+      "id": "hyperball_yard",
+      "name": "Hyperball Yard",
+      "style": "yard",
+      "wind": 1.4,
+      "theme": "Symmetrical competitive yard with corrugated pipes, tire stacks, and plywood bunkers",
+      "dimensions_meters": { "width_x": 64.0, "depth_z": 42.0 },
+      "spawn_gates": {
+        "team_0_alpha": [
+          { "slot": 0, "pos": [-26.0, 0.0, -12.0], "role_hint": "Front Runner" },
+          { "slot": 1, "pos": [-26.0, 0.0, -6.0],  "role_hint": "Snake / Flanker" },
+          { "slot": 2, "pos": [-28.0, 0.0, 0.0],   "role_hint": "Back Center Anchor" },
+          { "slot": 3, "pos": [-26.0, 0.0, 6.0],   "role_hint": "Lane Suppressor" },
+          { "slot": 4, "pos": [-26.0, 0.0, 12.0],  "role_hint": "Support / Snap" }
+        ],
+        "team_1_bravo": [
+          { "slot": 0, "pos": [26.0, 0.0, 12.0],   "role_hint": "Front Runner" },
+          { "slot": 1, "pos": [26.0, 0.0, 6.0],    "role_hint": "Snake / Flanker" },
+          { "slot": 2, "pos": [28.0, 0.0, 0.0],    "role_hint": "Back Center Anchor" },
+          { "slot": 3, "pos": [26.0, 0.0, -6.0],   "role_hint": "Lane Suppressor" },
+          { "slot": 4, "pos": [26.0, 0.0, -12.0],  "role_hint": "Support / Snap" }
+        ]
+      },
+      "cover_nodes": [
+        { "id": "HY_D1_L", "pos": [-14.0, 0.0, -14.0], "height": "LOW_CROUCH", "key_bunker": true,  "sightline": "Outer left sprint lane & cross-field cut" },
+        { "id": "HY_MID_L","pos": [-7.5,  0.0, -5.0],  "height": "HIGH_STAND", "key_bunker": true,  "sightline": "Mid-field 50-yard lane & center tower" },
+        { "id": "HY_CTR",  "pos": [0.0,   0.0, 0.0],   "height": "HIGH_STAND", "key_bunker": true,  "sightline": "360-degree central objective & crossfire hub" },
+        { "id": "HY_MID_R","pos": [7.5,   0.0, 5.0],   "height": "HIGH_STAND", "key_bunker": true,  "sightline": "Opposite mid-field lane & right flank" },
+        { "id": "HY_D1_R", "pos": [14.0,  0.0, 14.0],  "height": "LOW_CROUCH", "key_bunker": true,  "sightline": "Outer right sprint lane & corner wrap" }
+      ]
+    },
+    {
+      "id": "abandoned_foundry",
+      "name": "Abandoned Foundry",
+      "style": "foundry",
+      "wind": 0.0,
+      "theme": "Asymmetrical CQB industrial hall with concrete pillars, catwalk stairs, and blast doors",
+      "dimensions_meters": { "width_x": 54.0, "depth_z": 48.0 },
+      "spawn_gates": {
+        "team_0_alpha": [
+          { "slot": 0, "pos": [-22.0, 0.0, -14.0], "role_hint": "Breacher" },
+          { "slot": 1, "pos": [-22.0, 0.0, -4.0],  "role_hint": "Pillar Snapper" },
+          { "slot": 2, "pos": [-23.0, 0.0, 4.0],   "role_hint": "Catwalk Overwatch" },
+          { "slot": 3, "pos": [-22.0, 0.0, 14.0],  "role_hint": "Doorway Anchor" }
+        ],
+        "team_1_bravo": [
+          { "slot": 0, "pos": [22.0, 0.0, 14.0],   "role_hint": "Breacher" },
+          { "slot": 1, "pos": [22.0, 0.0, 4.0],    "role_hint": "Pillar Snapper" },
+          { "slot": 2, "pos": [23.0, 0.0, -4.0],   "role_hint": "Slag Pit Flanker" },
+          { "slot": 3, "pos": [22.0, 0.0, -14.0],  "role_hint": "Furnace Anchor" }
+        ]
+      },
+      "cover_nodes": [
+        { "id": "AF_PILLAR_NW", "pos": [-9.0, 0.0, -10.0], "height": "HIGH_STAND", "key_bunker": true,  "sightline": "North blast door choke & central furnace" },
+        { "id": "AF_FURNACE",   "pos": [0.0,  0.0, -2.0],  "height": "HIGH_STAND", "key_bunker": true,  "sightline": "Split hall sightline with narrow flanking gaps" },
+        { "id": "AF_SLAG_S",    "pos": [3.5,  0.0, 12.0],  "height": "LOW_CROUCH", "key_bunker": false, "sightline": "Low-profile south trench beneath catwalk" },
+        { "id": "AF_PILLAR_SE", "pos": [10.0, 0.0, 8.0],   "height": "HIGH_STAND", "key_bunker": true,  "sightline": "East loading bay & south corridor" }
+      ]
+    },
+    {
+      "id": "pine_creek_woods",
+      "name": "Pine Creek Woods",
+      "style": "woods",
+      "wind": 0.9,
+      "theme": "Natural woodland trail with fallen timber, moss boulders, creek bridge, and brush",
+      "dimensions_meters": { "width_x": 76.0, "depth_z": 56.0 },
+      "spawn_gates": {
+        "team_0_alpha": [
+          { "slot": 0, "pos": [-32.0, 0.0, -16.0], "role_hint": "Ridge Scout" },
+          { "slot": 1, "pos": [-32.0, 0.0, -5.0],  "role_hint": "Trail Vanguard" },
+          { "slot": 2, "pos": [-33.0, 0.0, 5.0],   "role_hint": "Timber Marksman" },
+          { "slot": 3, "pos": [-32.0, 0.0, 16.0],  "role_hint": "Creek Flanker" }
+        ],
+        "team_1_bravo": [
+          { "slot": 0, "pos": [32.0, 0.0, 16.0],   "role_hint": "Ridge Scout" },
+          { "slot": 1, "pos": [32.0, 0.0, 5.0],    "role_hint": "Trail Vanguard" },
+          { "slot": 2, "pos": [33.0, 0.0, -5.0],   "role_hint": "Timber Marksman" },
+          { "slot": 3, "pos": [32.0, 0.0, -16.0],  "role_hint": "Creek Flanker" }
+        ]
+      },
+      "cover_nodes": [
+        { "id": "PC_RIDGE_N",  "pos": [-12.0, 0.4, -18.0], "height": "LOW_CROUCH", "key_bunker": true,  "sightline": "Elevated north pine ridge looking down trail" },
+        { "id": "PC_BRIDGE_W", "pos": [-4.0,  0.0, 0.0],   "height": "LOW_CROUCH", "key_bunker": true,  "sightline": "West approach to Pine Creek wooden bridge" },
+        { "id": "PC_BRIDGE_E", "pos": [4.0,   0.0, 0.0],   "height": "LOW_CROUCH", "key_bunker": true,  "sightline": "East crossing & central boulder cluster" },
+        { "id": "PC_BOULDER_S","pos": [11.0,  0.0, 15.0],  "height": "HIGH_STAND", "key_bunker": false, "sightline": "South brush line & long-range creek bank" }
+      ]
+    }
+  ]
+}

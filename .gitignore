@@ -1,0 +1,6 @@
+.godot/
+dist/
+*.translation
+export_credentials.cfg
+build/
+*.log
