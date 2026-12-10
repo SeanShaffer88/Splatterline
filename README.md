@@ -1,5 +1,12 @@
 # Splatterline
 
+Plan your squad’s moves and watch the match unfold in a tactical paintball game.
+
+Playable from source in Godot. There is no published Windows download here. The packaging steps below are for building your own.
+
+<details>
+<summary>Full guide and reference</summary>
+
 A tactical paintball auto-battler for Windows, built with Godot 4.7 (Forward+, Jolt Physics). You plan the break, the playbook and the gear, then you watch your squad play it out.
 
 ## Run
@@ -98,3 +105,5 @@ The script writes `dist/Splatterline-Portable.zip` and, if Inno Setup is install
 ## Credits
 
 The character models are Kenney's Blocky Characters (CC0). The font is Atkinson Hyperlegible Next (SIL OFL). The licences are in `assets/` and are shipped in `licenses/` with every build.
+
+</details>
