@@ -2,12 +2,11 @@
 
 Plan your squad’s moves and watch the match unfold in a tactical paintball game.
 
+**On this page:** [Start here](#start-here) · [Guide](#help-and-reference)
+
+## Start here
+
 Playable from source in Godot. There is no published Windows download here. The packaging steps below are for building your own.
-
-<details>
-<summary>Full guide and reference</summary>
-
-A tactical paintball auto-battler for Windows, built with Godot 4.7 (Forward+, Jolt Physics). You plan the break, the playbook and the gear, then you watch your squad play it out.
 
 ## Run
 
@@ -22,6 +21,13 @@ Open the folder in Godot 4.7.2 and press F5, or run the build from `dist/`.
 | Click a player | Select them and open the AI inspector |
 | Space · 1 · 2 · 3 | Pause · 1x · 2x · 0.35x |
 | F · I · H | Follow cam · AI inspector · heatmap (in round review) |
+
+## Help and reference
+
+<details>
+<summary>Usage and troubleshooting</summary>
+
+A tactical paintball auto-battler for Windows, built with Godot 4.7 (Forward+, Jolt Physics). You plan the break, the playbook and the gear, then you watch your squad play it out.
 
 ## What's in it
 
@@ -58,6 +64,25 @@ Open the folder in Godot 4.7.2 and press F5, or run the build from `dist/`.
 - **Audio**: foley is synthesized at runtime. To replace a sound, drop `res://audio/<name>.ogg` into the project (pop, splat, thwack, horn, reload, whistle, click, bark, smoke, camo_hum, camo_crack, camo_flicker, slide).
 - **Art style** ([docs/ART_DIRECTION.md](docs/ART_DIRECTION.md)): a *Lacquered Miniature* tabletop world (stepped clear-coat gloss, gilded ink edges) with *Chibi + Low-Poly* cel-shaded figures. Toon shaders for props, floors and team kits, driven by per-arena and per-team palettes in `core/ArtStyle.gd`. `tools/blender/stylize_assets.py` bakes the same kit look into GLBs in batch (posterize, ink outline and camo variants).
 
+## Rendering and performance
+
+See [docs/RENDERING_BLUEPRINT.md](docs/RENDERING_BLUEPRINT.md): the Forward+ settings, frame budget, shader patterns, LOD/culling plan, profiling workflow, a Potato-to-High tuning table and verified reference links.
+
+## Not built yet
+
+- GodotSteam integration.
+- Skinned meshes: the procedural rig poses Kenney's rigid parts. A skinned paintball-player model with a Skeleton3D could reuse the same PoseController targets through SkeletonIK/bone poses.
+- One `.tscn` per arena: arenas are built from the data file instead.
+
+## Credits
+
+The character models are Kenney's Blocky Characters (CC0). The font is Atkinson Hyperlegible Next (SIL OFL). The licences are in `assets/` and are shipped in `licenses/` with every build.
+
+</details>
+
+<details>
+<summary>Build, tests and automation</summary>
+
 ## Testing and tuning
 
 ```powershell
@@ -84,10 +109,6 @@ Lineup codes: R runner, A anchor, S snake, P support, K rookie. `--opp=` fixes t
 
 Add `--mode=flag`, `--mode=capture` or `--mode=storm` to either `--autoplay` or `--board` to pick the mode. Sims print `ZONE:`/`FOAM:` events and a per-point `SLIDES n  PAINT a / b` line. Other flags: `--board=<arena_id>` opens a quick match on the tactics board, `--shot=<seconds>` saves a screenshot to `user://shots/`, and `--hold` stops at the first round review. Autoplay runs never write to the save file.
 
-## Rendering and performance
-
-See [docs/RENDERING_BLUEPRINT.md](docs/RENDERING_BLUEPRINT.md): the Forward+ settings, frame budget, shader patterns, LOD/culling plan, profiling workflow, a Potato-to-High tuning table and verified reference links.
-
 ## Packaging
 
 ```powershell
@@ -95,15 +116,5 @@ powershell -ExecutionPolicy Bypass -File tools\package_windows_release.ps1
 ```
 
 The script writes `dist/Splatterline-Portable.zip` and, if Inno Setup is installed, `dist/Splatterline-Setup.exe`. With WiX v4+ installed (`dotnet tool install --global wix`) it also builds `dist/Splatterline-Setup.msi`.
-
-## Not built yet
-
-- GodotSteam integration.
-- Skinned meshes: the procedural rig poses Kenney's rigid parts. A skinned paintball-player model with a Skeleton3D could reuse the same PoseController targets through SkeletonIK/bone poses.
-- One `.tscn` per arena: arenas are built from the data file instead.
-
-## Credits
-
-The character models are Kenney's Blocky Characters (CC0). The font is Atkinson Hyperlegible Next (SIL OFL). The licences are in `assets/` and are shipped in `licenses/` with every build.
 
 </details>
